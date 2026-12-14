@@ -34,6 +34,42 @@ export function toast(message) {
 
 export const fmtRating = (n) => Math.round(Number(n));
 
+// "+12" / "−8" / "0" (with a proper minus sign)
+export function fmtDelta(n) {
+  const v = Math.round(Number(n));
+  return v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : "0";
+}
+
+// 1 -> "1st", 2 -> "2nd", 11 -> "11th", 23 -> "23rd"
+export function ordinal(n) {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  return `${n}${{ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th"}`;
+}
+
+// "2026-12-14" -> "Mon 14 Dec"
+export function fmtDate(iso) {
+  return new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+}
+
+// "2026-12-14" -> "Mon 14 Dec 2026"
+export function fmtDateLong(iso) {
+  return `${fmtDate(iso)} ${iso.slice(0, 4)}`; // built from fmtDate so the two always match (no stray comma)
+}
+
+// a timestamp from the database -> "14 Dec, 21:32" (in the viewer's own time zone)
+export function fmtDateTime(ts) {
+  return new Date(ts).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+// A player's picture. Today: a coloured circle with their initial.
+// Later: draw the pixel-art image here instead, and every screen picks it up.
+export function avatar(player, { large = false } = {}) {
+  const initial = (Array.from((player.name || "?").trim())[0] || "?").toUpperCase();
+  const hue = (Number(player.id) * 47) % 360;
+  return h("span", { class: "avatar" + (large ? " large" : ""), style: `--hue:${hue}`, "aria-hidden": "true" }, initial);
+}
+
 // Turns raw database errors into something a human can read.
 export function friendlyError(err) {
   const msg = err && err.message ? err.message : String(err);

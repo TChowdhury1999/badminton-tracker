@@ -24,8 +24,9 @@ async function call(fn, args = {}) {
 
 // --- reads ---
 export const getLeaderboard = () => call("get_leaderboard");
-export const getMatches = (includeDeleted = false) =>
-  call("get_matches", { p_include_deleted: includeDeleted });
+export const getMatches = (includeDeleted = false, limit = null) =>
+  call("get_matches", { p_include_deleted: includeDeleted, p_limit: limit }); // limit null = all
+export const getPlayerSummary = (playerId) => call("get_player_summary", { p_player_id: playerId });
 export const getMatchLog = (matchId) => call("get_match_log", { p_match_id: matchId });
 
 // --- writes ---

@@ -1,21 +1,44 @@
-// Boot, passcode gate, "who are you" picker, and the tab router.
+// Boot, passcode gate, "who are you" picker, hamburger menu, and the page router.
 import * as api from "./api.js";
 import { store, state, refreshPlayers, setMe, me } from "./state.js";
-import { h, show, toast, friendlyError } from "./ui.js";
-import { renderLeaderboard } from "./views/leaderboard.js";
-import { renderLog } from "./views/log.js";
-import { renderHistory } from "./views/history.js";
+import { h, show, toast, avatar, friendlyError } from "./ui.js";
+import { renderDashboard } from "./views/dashboard.js";
+import { renderMatches } from "./views/matches.js";
+import { renderProfile } from "./views/profile.js";
+import { openAddMatch } from "./views/addMatch.js";
 
-const tabs = document.getElementById("tabs");
-const whoBtn = document.getElementById("who-btn");
+const fab = document.getElementById("fab");
+const FAB_PAGES = new Set(["dashboard", "matches"]); // pages that show the floating Add match button
+const menuBtn = document.getElementById("menu-btn");
+const menu = document.getElementById("menu");
+const backdrop = document.getElementById("menu-backdrop");
+const menuWho = document.getElementById("menu-who");
 
-// Each view is an async function that returns the DOM node to display.
-const routes = { leaderboard: renderLeaderboard, log: renderLog, history: renderHistory };
+// Each page is an async function that returns the DOM node to display.
+const routes = { dashboard: renderDashboard, matches: renderMatches, profile: renderProfile };
 
-function setChrome(visible) {
-  tabs.hidden = !visible;
-  whoBtn.hidden = !visible;
+// ---------- hamburger menu ----------
+function openMenu() {
+  menu.classList.add("open");
+  backdrop.classList.add("open");
+  menuBtn.setAttribute("aria-expanded", "true");
 }
+function closeMenu() {
+  menu.classList.remove("open");
+  backdrop.classList.remove("open");
+  menuBtn.setAttribute("aria-expanded", "false");
+}
+menuBtn.addEventListener("click", () => (menu.classList.contains("open") ? closeMenu() : openMenu()));
+backdrop.addEventListener("click", closeMenu);
+menu.addEventListener("click", (e) => { if (e.target.closest("a")) closeMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+
+// Show or hide the menu button (hidden on the passcode / who-are-you screens).
+function setChrome(visible) {
+  menuBtn.hidden = !visible;
+  if (!visible) { closeMenu(); fab.hidden = true; }
+}
+fab.addEventListener("click", () => openAddMatch({ onDone: route }));
 
 // ---------- passcode gate ----------
 async function tryPasscode(code) {
@@ -33,7 +56,7 @@ function showGate(message) {
   const button = h("button", { class: "block", type: "submit" }, "Enter");
 
   const form = h("form", {
-    class: "card",
+    class: "card stack",
     onsubmit: async (e) => {
       e.preventDefault();
       button.disabled = true;
@@ -48,7 +71,7 @@ function showGate(message) {
   },
     h("h2", {}, "Enter the group passcode"),
     message ? h("p", { class: "error" }, message) : null,
-    input, h("div", { style: "height:12px" }), button);
+    input, button);
 
   show(form);
   input.focus();
@@ -61,7 +84,7 @@ function showWho() {
 
   const list = h("div", { class: "pick-list" },
     state.players.map((p) =>
-      h("button", { onclick: () => { setMe(p.id); startApp(); } }, p.name)));
+      h("button", { onclick: () => { setMe(p.id); startApp(); } }, avatar(p), p.name)));
 
   const addForm = h("form", {
     class: "card",
@@ -81,7 +104,9 @@ function showWho() {
   show(h("h2", {}, "Who are you?"),
        h("p", { class: "muted" }, "Used to record who logged or changed a match."),
        state.players.length ? list : null,
-       addForm);
+       addForm,
+       // If someone is already signed in (we got here from "Switch player"), allow backing out.
+       me() ? h("button", { class: "secondary block", onclick: startApp }, "Cancel") : null);
 }
 
 async function afterUnlock() {
@@ -94,18 +119,29 @@ async function afterUnlock() {
   }
 }
 
+function signOut() {
+  store.remove("passcode");
+  store.remove("me");
+  api.setPasscode("");
+  state.players = [];
+  state.meId = null;
+  history.replaceState(null, "", location.pathname); // forget which page we were on
+  showGate();
+}
+
 // ---------- router ----------
-let routeToken = 0; // lets us ignore a slow response if the user has already switched tab
+let routeToken = 0; // lets us ignore a slow response if the user has already switched page
 
 async function route() {
   const wanted = location.hash.replace(/^#\/?/, "");
-  const name = routes[wanted] ? wanted : "leaderboard";
-  for (const a of tabs.querySelectorAll("a")) a.classList.toggle("active", a.dataset.route === name);
+  const name = routes[wanted] ? wanted : "dashboard";
+  fab.hidden = !FAB_PAGES.has(name);
+  for (const a of menu.querySelectorAll("a")) a.classList.toggle("active", a.dataset.route === name);
 
   const token = ++routeToken;
   show(h("p", { class: "muted" }, "Loading…"));
   try {
-    const node = await routes[name]({ rerender: route });
+    const node = await routes[name]({ rerender: route, switchPlayer: showWho, signOut });
     if (token === routeToken) show(node);
   } catch (err) {
     if (err.wrongPasscode) return;        // the gate is already being shown
@@ -119,14 +155,13 @@ async function route() {
 
 function startApp() {
   setChrome(true);
-  whoBtn.textContent = me() ? me().name : "Who am I?";
+  menuWho.textContent = me() ? `Playing as ${me().name}` : "";
   window.scrollTo(0, 0);
   route();
 }
 
 // ---------- boot ----------
-whoBtn.addEventListener("click", showWho);
-window.addEventListener("hashchange", () => { if (!tabs.hidden) { window.scrollTo(0, 0); route(); } });
+window.addEventListener("hashchange", () => { if (!menuBtn.hidden) { window.scrollTo(0, 0); route(); } });
 window.addEventListener("bt:wrong-passcode", () => {
   store.remove("passcode");
   showGate("That passcode wasn't accepted.");
