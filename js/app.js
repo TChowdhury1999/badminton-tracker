@@ -5,6 +5,7 @@ import { h, show, toast, avatar, friendlyError } from "./ui.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { renderMatches } from "./views/matches.js";
 import { renderProfile } from "./views/profile.js";
+import { renderStats } from "./views/stats.js";
 import { openAddMatch } from "./views/addMatch.js";
 
 const fab = document.getElementById("fab");
@@ -15,7 +16,7 @@ const backdrop = document.getElementById("menu-backdrop");
 const menuWho = document.getElementById("menu-who");
 
 // Each page is an async function that returns the DOM node to display.
-const routes = { dashboard: renderDashboard, matches: renderMatches, profile: renderProfile };
+const routes = { dashboard: renderDashboard, matches: renderMatches, stats: renderStats, profile: renderProfile };
 
 // ---------- hamburger menu ----------
 function openMenu() {

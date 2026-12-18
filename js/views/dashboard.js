@@ -1,12 +1,13 @@
 import * as api from "../api.js";
 import { state, refreshPlayers } from "../state.js";
-import { h, avatar, fmtRating, ordinal, friendlyError } from "../ui.js";
+import { h, avatar, fmtRating, ordinal, fmtDate, friendlyError } from "../ui.js";
+import { buildHistory, sessionSummary } from "../stats.js";
 import { matchItem } from "../matchItem.js";
 import { openMatchDetail } from "./matchDetail.js";
 
 // Players need at least this many games to appear in the ranked list.
-// (Bump to ~5 once the group has some history. Keep it at 1 unless you also change
-//  "players with at least one game" in the get_player_summary SQL function.)
+// (Bump to ~5 once the group has some history. The "since last session" rank in stats.js
+//  also counts players with at least one game, so change both together.)
 const MIN_GAMES_FOR_RANK = 1;
 const RECENT_GAMES = 5;
 
@@ -23,11 +24,14 @@ async function safely(fn) {
 
 export async function renderDashboard({ rerender }) {
   // The three requests don't depend on each other, so run them together.
-  const [rows, summary, recent] = await Promise.all([
+  const [rows, history, recent] = await Promise.all([
     refreshPlayers(), // sorted by rating, highest first
-    safely(() => api.getPlayerSummary(state.meId)),
+    safely(() => api.getRatingHistory()),
     safely(() => api.getMatches(false, RECENT_GAMES)),
   ]);
+  const summary = history.error
+    ? history
+    : { value: sessionSummary(buildHistory(history.value), rows, state.meId) };
 
   const ranked = rows.filter((p) => p.games >= MIN_GAMES_FOR_RANK);
   const unranked = rows.filter((p) => p.games < MIN_GAMES_FOR_RANK);
@@ -64,6 +68,7 @@ function tile(label, value, extra, trendNode) {
     h("div", { class: "tile-trend" }, trendNode));
 }
 
+// s comes from sessionSummary() in stats.js. A "session" is one day (we never play past midnight).
 function statsCard(result) {
   if (result.error) {
     return h("div", { class: "card" },
@@ -71,20 +76,25 @@ function statsCard(result) {
   }
   const s = result.value;
   const meRow = state.players.find((p) => p.id === state.meId);
-  const hasGames = s.window_games > 0;
-  const n = s.window_games;
+  const hasGames = s.day != null;
+  const n = s.sessionGames;
+  const today = new Date().toLocaleDateString("en-CA"); // "2026-12-18" in the viewer's time zone
+  const when = s.day === today ? "today's session" : `your last session (${fmtDate(s.day || today)})`;
+  const rankTrend = !hasGames ? null
+    : s.rankChange == null ? h("span", { class: "trend flat" }, "new on the board")
+    : trend(s.rankChange);
 
   return h("div", { class: "card" },
-    h("div", { class: "stats-head" }, meRow ? avatar(meRow) : null, h("span", { class: "stats-name" }, s.name)),
+    h("div", { class: "stats-head" }, meRow ? avatar(meRow) : null, h("span", { class: "stats-name" }, meRow ? meRow.name : "")),
     h("div", { class: "tiles" },
-      tile("Rating", fmtRating(s.rating), null, hasGames ? trend(s.rating_change) : null),
+      tile("Rating", s.rating == null ? "–" : fmtRating(s.rating), null, hasGames ? trend(s.ratingChange) : null),
       tile("Rank",
-        hasGames ? ordinal(s.rank) : "–",
-        hasGames ? h("span", { class: "tile-of" }, ` of ${s.ranked}`) : null,
-        hasGames ? trend(s.rank_change) : null)),
+        hasGames && s.rank ? ordinal(s.rank) : "–",
+        hasGames && s.rank ? h("span", { class: "tile-of" }, ` of ${s.ranked}`) : null,
+        rankTrend)),
     h("p", { class: "caption" },
       hasGames
-        ? `Changes are over your last ${n} game${n === 1 ? "" : "s"}.`
+        ? `Changes since the start of ${when}, ${n} game${n === 1 ? "" : "s"}.`
         : "Play a game to see your rank and how it changes."));
 }
 

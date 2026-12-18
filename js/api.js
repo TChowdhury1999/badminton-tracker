@@ -28,6 +28,8 @@ export const getMatches = (includeDeleted = false, limit = null) =>
   call("get_matches", { p_include_deleted: includeDeleted, p_limit: limit }); // limit null = all
 export const getPlayerSummary = (playerId) => call("get_player_summary", { p_player_id: playerId });
 export const getMatchLog = (matchId) => call("get_match_log", { p_match_id: matchId });
+// every player's rating before/after every match, oldest first (for stats + "since last session")
+export const getRatingHistory = () => call("get_rating_history");
 export const getAvatars = () => call("get_avatars"); // [{ id, avatar }] for players who've drawn one
 
 // --- writes ---
