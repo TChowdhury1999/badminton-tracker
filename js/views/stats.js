@@ -6,8 +6,8 @@ import { h, avatar, fmtRating, fmtDelta, fmtDate } from "../ui.js";
 import { buildHistory, sessionsOf, playerStats, headToHead } from "../stats.js";
 import { lineChart, sessionBars, dayNum } from "../chart.js";
 
-const ME_COLOUR = "#2dd4bf";      // = --accent
-const THEM_COLOUR = "#e76624";    // orange: clearly different from teal, also for colour-blind eyes
+const ME_COLOUR = "#ffd23f";      // = --accent (scoreboard yellow)
+const THEM_COLOUR = "#5cc8ff";    // sky blue: yellow vs blue stays distinct for colour-blind eyes too
 const FORM_SESSIONS = 12;         // bars in the session chart
 
 // Remembered while the app is open, so leaving and coming back keeps your choices.
