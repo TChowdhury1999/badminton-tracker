@@ -62,12 +62,72 @@ export function fmtDateTime(ts) {
   return new Date(ts).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-// A player's picture. Today: a coloured circle with their initial.
-// Later: draw the pixel-art image here instead, and every screen picks it up.
+// ---------- pixel-art avatars ----------
+// A drawing is 16x16 pixels, each on (1) or off (0). In the database it's 64 hex characters:
+// row by row from the top-left, each hex character holds 4 pixels (leftmost = highest bit).
+export const AVATAR_SIZE = 16;
+
+// "00ff..." -> Uint8Array(256) of 0/1. Anything malformed -> null.
+export function avatarToPixels(hex) {
+  if (typeof hex !== "string" || !/^[0-9a-f]{64}$/i.test(hex)) return null;
+  const px = new Uint8Array(AVATAR_SIZE * AVATAR_SIZE);
+  for (let i = 0; i < 64; i++) {
+    const nibble = parseInt(hex[i], 16);
+    for (let b = 0; b < 4; b++) px[i * 4 + b] = (nibble >> (3 - b)) & 1;
+  }
+  return px;
+}
+
+// Uint8Array(256) of 0/1 -> "00ff...", or null if nothing is drawn.
+export function pixelsToAvatar(px) {
+  if (!px.some((v) => v)) return null;
+  let hex = "";
+  for (let i = 0; i < 64; i++) {
+    const nibble = (px[i * 4] << 3) | (px[i * 4 + 1] << 2) | (px[i * 4 + 2] << 1) | px[i * 4 + 3];
+    hex += nibble.toString(16);
+  }
+  return hex;
+}
+
+// The "on" pixels as one SVG path, joining runs of pixels in a row into a single rectangle.
+// Only numbers go into the path, never user text, so this is safe.
+function pixelPath(px) {
+  let d = "";
+  for (let y = 0; y < AVATAR_SIZE; y++) {
+    let x = 0;
+    while (x < AVATAR_SIZE) {
+      if (!px[y * AVATAR_SIZE + x]) { x++; continue; }
+      const start = x;
+      while (x < AVATAR_SIZE && px[y * AVATAR_SIZE + x]) x++;
+      d += `M${start} ${y}h${x - start}v1h${start - x}z`;
+    }
+  }
+  return d;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+// A player's picture: their pixel drawing if they have one, otherwise a coloured circle with
+// their initial. Both use the same colours (picked from the player's id).
+// player.avatar can be a hex string or a Uint8Array (the editor's live preview passes one).
 export function avatar(player, { large = false } = {}) {
-  const initial = (Array.from((player.name || "?").trim())[0] || "?").toUpperCase();
   const hue = (Number(player.id) * 47) % 360;
-  return h("span", { class: "avatar" + (large ? " large" : ""), style: `--hue:${hue}`, "aria-hidden": "true" }, initial);
+  const cls = "avatar" + (large ? " large" : "");
+  const px = player.avatar instanceof Uint8Array ? player.avatar : avatarToPixels(player.avatar);
+
+  if (px && px.some((v) => v)) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${AVATAR_SIZE} ${AVATAR_SIZE}`);
+    svg.setAttribute("shape-rendering", "crispEdges"); // keep pixels sharp, no blurry edges
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", pixelPath(px));
+    path.setAttribute("fill", "currentColor");          // = the avatar's text colour in CSS
+    svg.append(path);
+    return h("span", { class: cls + " pixel", style: `--hue:${hue}`, "aria-hidden": "true" }, svg);
+  }
+
+  const initial = (Array.from((player.name || "?").trim())[0] || "?").toUpperCase();
+  return h("span", { class: cls, style: `--hue:${hue}`, "aria-hidden": "true" }, initial);
 }
 
 // Turns raw database errors into something a human can read.

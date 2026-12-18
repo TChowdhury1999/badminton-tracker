@@ -8,11 +8,21 @@ export const store = {
   remove(key) { try { localStorage.removeItem(PREFIX + key); } catch { /* ignore */ } },
 };
 
-// players: rows from get_leaderboard ({ id, name, rating, games, wins }); meId: who is using this device
+// players: rows from get_leaderboard ({ id, name, rating, games, wins }) plus `avatar`
+// (hex string or null) merged in from get_avatars; meId: who is using this device
 export const state = { players: [], meId: null };
 
 export async function refreshPlayers() {
-  state.players = await api.getLeaderboard();
+  // Both requests run at the same time. If get_avatars fails (e.g. its SQL hasn't been run yet),
+  // we carry on without pictures rather than breaking the app. A wrong passcode still throws,
+  // because getLeaderboard fails too.
+  const [players, avatars] = await Promise.all([
+    api.getLeaderboard(),
+    api.getAvatars().catch(() => []),
+  ]);
+  const byId = new Map(avatars.map((a) => [a.id, a.avatar]));
+  for (const p of players) p.avatar = byId.get(p.id) || null;
+  state.players = players;
   return state.players;
 }
 

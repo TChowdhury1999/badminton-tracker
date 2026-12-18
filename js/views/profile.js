@@ -1,18 +1,24 @@
 import { refreshPlayers, me } from "../state.js";
 import { h, avatar, fmtRating } from "../ui.js";
 import { isInstalled, isIOS, canPrompt, promptInstall } from "../install.js";
+import { openAvatarEditor } from "./avatarEditor.js";
 
-// Switch player / Sign out live here. Personal stats and the pixel avatar editor come later.
-export async function renderProfile({ switchPlayer, signOut }) {
+// Your picture (tap it to draw your avatar), Switch player and Sign out. Personal stats come later.
+export async function renderProfile({ rerender, switchPlayer, signOut }) {
   await refreshPlayers();          // so the rating shown is current
   const player = me();
 
   const header = player
     ? h("div", { class: "card profile-head" },
-        avatar(player, { large: true }),
+        h("button", {
+          type: "button", class: "avatar-btn", "aria-label": "Draw your avatar",
+          onclick: () => openAvatarEditor({ player, onSaved: rerender }),
+        }, avatar(player, { large: true }), h("span", { class: "avatar-edit", "aria-hidden": "true" }, "✎")),
         h("div", {},
           h("div", { class: "profile-name" }, player.name),
-          h("div", { class: "muted" }, `Rating ${fmtRating(player.rating)} · ${player.games} games`)))
+          h("div", { class: "muted" }, `Rating ${fmtRating(player.rating)} · ${player.games} games`),
+          h("div", { class: "muted profile-tip" },
+            player.avatar ? "Tap your picture to edit it" : "Tap your picture to draw an avatar")))
     : null;
 
   const actions = h("div", { class: "card stack" },
@@ -29,7 +35,7 @@ export async function renderProfile({ switchPlayer, signOut }) {
     header,
     installCard(),
     actions,
-    h("p", { class: "muted" }, "Personal stats and a pixel-art avatar are coming later."));
+    h("p", { class: "muted" }, "Personal stats are coming later."));
 }
 
 

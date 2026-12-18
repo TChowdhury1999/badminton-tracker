@@ -28,9 +28,13 @@ export const getMatches = (includeDeleted = false, limit = null) =>
   call("get_matches", { p_include_deleted: includeDeleted, p_limit: limit }); // limit null = all
 export const getPlayerSummary = (playerId) => call("get_player_summary", { p_player_id: playerId });
 export const getMatchLog = (matchId) => call("get_match_log", { p_match_id: matchId });
+export const getAvatars = () => call("get_avatars"); // [{ id, avatar }] for players who've drawn one
 
 // --- writes ---
 export const addPlayer = (name) => call("add_player", { p_name: name });
+// avatar: 64-char hex string (16x16 pixels), or null to go back to the initial
+export const setAvatar = (playerId, avatar) =>
+  call("set_avatar", { p_player_id: playerId, p_avatar: avatar });
 
 export const submitMatch = ({ by, a1, a2, b1, b2, scoreA, scoreB, playedAt }) =>
   call("submit_match", {
