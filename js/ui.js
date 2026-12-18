@@ -20,7 +20,7 @@ export function h(tag, props = {}, ...children) {
 
 const viewEl = document.getElementById("view");
 export function show(...nodes) {
-  viewEl.replaceChildren(...nodes);
+  viewEl.replaceChildren(...nodes.flat().filter((n) => n != null && n !== false));
 }
 
 let toastTimer;
